@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "730059623957",
+    "project_id": "callingapp-fbd12",
+    "storage_bucket": "callingapp-fbd12.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:730059623957:android:9ae5ad24ef87f41c9fc81c",
+        "android_client_info": {
+          "package_name": "com.calling_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBAxoKoNzpdaBrt_TBokou5oZiw_uLC_jY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
