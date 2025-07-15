@@ -190,49 +190,56 @@ function App() {
     
     console.log('🔧 [App] setupWebRTCListeners: Setting up onCallReceived...');
     webRTCService.current.onCallReceived = (incomingCallData: any) => {
-      console.log('📞 [App] onCallReceived: Incoming call received:', JSON.stringify(incomingCallData, null, 2));
-      console.log('📞 [App] onCallReceived: Current call state before:', callState);
-      
+      console.log('📞 [App] Incoming call received:', incomingCallData);
       setCallData({
         ...incomingCallData,
         type: 'incoming',
       });
       setCallState('incoming');
       setIsCallActive(true);
-      
-      console.log('📞 [App] onCallReceived: Set call state to incoming, call active to true');
     };
     
     console.log('🔧 [App] setupWebRTCListeners: Setting up onCallStarted...');
     webRTCService.current.onCallStarted = (callId: string) => {
-      console.log('📞 [App] onCallStarted: Call started:', callId);
-      console.log('📞 [App] onCallStarted: Current call state before:', callState);
-      
+      console.log('📞 [App] Call started:', callId);
       setCallState('connected');
       startCallTimer();
-      
-      console.log('📞 [App] onCallStarted: Set call state to connected, started timer');
     };
     
     console.log('🔧 [App] setupWebRTCListeners: Setting up onCallEnded...');
     webRTCService.current.onCallEnded = () => {
-      console.log('📞 [App] onCallEnded: Call ended');
-      console.log('📞 [App] onCallEnded: Current call state before:', callState);
-      
+      console.log('📞 [App] Call ended');
       handleCallEnd();
-      
-      console.log('📞 [App] onCallEnded: Called handleCallEnd');
     };
     
     console.log('🔧 [App] setupWebRTCListeners: Setting up onError...');
     webRTCService.current.onError = (error: any) => {
-      console.error('❌ [App] onError: WebRTC error:', error);
-      console.error('❌ [App] onError: Current call state:', callState);
+      console.error('💥 [App] WebRTC ERROR HANDLER: ===== CRITICAL WebRTC ERROR =====');
+      console.error('💥 [App] WebRTC ERROR HANDLER: Error received:', error);
+      console.error('💥 [App] WebRTC ERROR HANDLER: Error message:', error?.message);
+      console.error('💥 [App] WebRTC ERROR HANDLER: Error stack:', error?.stack);
+      console.error('💥 [App] WebRTC ERROR HANDLER: Error type:', error?.constructor?.name);
+      console.error('💥 [App] WebRTC ERROR HANDLER: Current call state:', callState);
+      console.error('💥 [App] WebRTC ERROR HANDLER: Current call data:', callData);
+      console.error('💥 [App] WebRTC ERROR HANDLER: Is call active:', isCallActive);
       
-      Alert.alert('Call Error', error.message || 'An error occurred during the call.');
+      // Show user-friendly error
+      let userMessage = 'An error occurred during the call.';
+      if (error?.message) {
+        if (error.message.includes('Permission')) {
+          userMessage = 'Permission error: ' + error.message;
+        } else if (error.message.includes('media')) {
+          userMessage = 'Media error: ' + error.message;
+        } else if (error.message.includes('connection')) {
+          userMessage = 'Connection error: ' + error.message;
+        } else if (error.message.includes('timeout')) {
+          userMessage = 'Call timed out: ' + error.message;
+        }
+      }
+      
+      Alert.alert('Call Error', userMessage);
+      console.log('🧹 [App] WebRTC ERROR HANDLER: Calling handleCallEnd...');
       handleCallEnd();
-      
-      console.log('📞 [App] onError: Called handleCallEnd after error');
     };
     
     console.log('✅ [App] setupWebRTCListeners: All WebRTC listeners set up successfully');
@@ -303,43 +310,77 @@ function App() {
   
   // Handle answer call
   const handleAnswerCall = async () => {
+    console.log('🎯 [App] handleAnswerCall: ===== STARTING HANDLE ANSWER CALL =====');
+    console.log('🎯 [App] handleAnswerCall: Current call state:', callState);
+    console.log('🎯 [App] handleAnswerCall: Call data:', callData);
+    console.log('🎯 [App] handleAnswerCall: WebRTC service available:', !!webRTCService.current);
+    
     try {
-      console.log('📞 [App] handleAnswerCall: Starting to answer call...');
-      console.log('📞 [App] handleAnswerCall: Call data:', JSON.stringify(callData, null, 2));
-      console.log('📞 [App] handleAnswerCall: Current call state:', callState);
-      
       // Check permissions
-      console.log('📞 [App] handleAnswerCall: Checking permissions...');
-      const hasPermission = await PermissionService.handleCallPermission();
+      console.log('🎯 [App] handleAnswerCall: Checking call permissions...');
+      let hasPermission;
+      try {
+        hasPermission = await PermissionService.handleCallPermission();
+        console.log('✅ [App] handleAnswerCall: Permission check result:', hasPermission);
+      } catch (permissionError) {
+        console.error('❌ [App] handleAnswerCall: Permission check failed:', permissionError);
+        Alert.alert('Permission Error', 'Failed to check permissions. Please try again.');
+        handleRejectCall();
+        return;
+      }
+      
       if (!hasPermission) {
-        console.error('❌ [App] handleAnswerCall: Permission denied');
+        console.error('❌ [App] handleAnswerCall: Permissions denied');
         Alert.alert('Permission Required', 'Microphone permission is required to answer calls.');
         handleRejectCall();
         return;
       }
-      console.log('✅ [App] handleAnswerCall: Permissions granted');
-
-      console.log('📞 [App] handleAnswerCall: Setting call state to connecting...');
+      
+      console.log('🎯 [App] handleAnswerCall: Setting call state to connecting...');
       setCallState('connecting');
+      console.log('✅ [App] handleAnswerCall: Call state set to connecting');
       
       if (webRTCService.current && callData?.callId && callData?.offer) {
-        console.log('📞 [App] handleAnswerCall: Calling webRTCService.answerCall...');
-        console.log('📞 [App] handleAnswerCall: CallId:', callData.callId);
-        console.log('📞 [App] handleAnswerCall: Offer present:', !!callData.offer);
+        console.log('🎯 [App] handleAnswerCall: All required data available, calling answerCall...');
+        console.log('🎯 [App] handleAnswerCall: CallId:', callData.callId);
+        console.log('🎯 [App] handleAnswerCall: Offer type:', callData.offer?.type);
         
-        await webRTCService.current.answerCall(callData.callId, callData.offer);
-        console.log('✅ [App] handleAnswerCall: Call answered successfully');
+        try {
+          await webRTCService.current.answerCall(callData.callId, callData.offer);
+          console.log('🎉 [App] handleAnswerCall: Answer call completed successfully');
+        } catch (answerError) {
+          console.error('💥 [App] handleAnswerCall: CRITICAL - Answer call failed:', answerError);
+          console.error('💥 [App] handleAnswerCall: Answer error stack:', (answerError as Error).stack);
+          throw answerError;
+        }
       } else {
-        console.error('❌ [App] handleAnswerCall: Missing required data');
+        console.error('❌ [App] handleAnswerCall: Missing required data:');
         console.error('❌ [App] handleAnswerCall: webRTCService.current:', !!webRTCService.current);
         console.error('❌ [App] handleAnswerCall: callData?.callId:', callData?.callId);
         console.error('❌ [App] handleAnswerCall: callData?.offer:', !!callData?.offer);
-        throw new Error('Missing WebRTC service, call ID, or offer data');
+        throw new Error('Missing required call data to answer call');
       }
       
+      console.log('🎉 [App] handleAnswerCall: ===== HANDLE ANSWER CALL COMPLETED SUCCESSFULLY =====');
+      
     } catch (error) {
-      console.error('❌ [App] handleAnswerCall: Failed to answer call:', error);
-      Alert.alert('Call Failed', 'Failed to answer the call.');
+      console.error('💥 [App] handleAnswerCall: ===== CRITICAL ERROR IN HANDLE ANSWER CALL =====');
+      console.error('💥 [App] handleAnswerCall: Error message:', (error as Error).message);
+      console.error('💥 [App] handleAnswerCall: Error stack:', (error as Error).stack);
+      console.error('💥 [App] handleAnswerCall: Error type:', (error as Error).constructor.name);
+      
+      // Show user-friendly error message
+      let errorMessage = 'Failed to answer the call.';
+      if ((error as Error).message.includes('Permission')) {
+        errorMessage = 'Permission error: ' + (error as Error).message;
+      } else if ((error as Error).message.includes('media')) {
+        errorMessage = 'Media access error: ' + (error as Error).message;
+      } else if ((error as Error).message.includes('connection')) {
+        errorMessage = 'Connection error: ' + (error as Error).message;
+      }
+      
+      Alert.alert('Call Failed', errorMessage);
+      console.log('🧹 [App] handleAnswerCall: Calling handleCallEnd due to error...');
       handleCallEnd();
     }
   };
@@ -372,13 +413,44 @@ function App() {
   
   // Handle call end cleanup
   const handleCallEnd = () => {
-    setIsCallActive(false);
-    setCallData(null);
-    setCallState('idle');
-    setCallDuration(0);
-    setIsMuted(false);
-    setIsSpeakerOn(false);
-    stopCallTimer();
+    console.log('🧹 [App] handleCallEnd: ===== STARTING HANDLE CALL END =====');
+    console.log('🧹 [App] handleCallEnd: Current state before cleanup:');
+    console.log('🧹 [App] handleCallEnd: - isCallActive:', isCallActive);
+    console.log('🧹 [App] handleCallEnd: - callState:', callState);
+    console.log('🧹 [App] handleCallEnd: - callData:', callData);
+    console.log('🧹 [App] handleCallEnd: - callDuration:', callDuration);
+    
+    try {
+      console.log('🧹 [App] handleCallEnd: Setting state to idle...');
+      setIsCallActive(false);
+      setCallData(null);
+      setCallState('idle');
+      setCallDuration(0);
+      setIsMuted(false);
+      setIsSpeakerOn(false);
+      console.log('✅ [App] handleCallEnd: State variables reset');
+      
+      console.log('🧹 [App] handleCallEnd: Stopping call timer...');
+      stopCallTimer();
+      console.log('✅ [App] handleCallEnd: Call timer stopped');
+      
+      console.log('🎉 [App] handleCallEnd: ===== HANDLE CALL END COMPLETED SUCCESSFULLY =====');
+    } catch (error) {
+      console.error('💥 [App] handleCallEnd: Error during cleanup:', error);
+      // Force reset even if there's an error
+      try {
+        setIsCallActive(false);
+        setCallData(null);
+        setCallState('idle');
+        setCallDuration(0);
+        setIsMuted(false);
+        setIsSpeakerOn(false);
+        stopCallTimer();
+        console.log('🔧 [App] handleCallEnd: Force reset completed');
+      } catch (forceError) {
+        console.error('💥 [App] handleCallEnd: Force reset also failed:', forceError);
+      }
+    }
   };
   
   // Handle mute toggle

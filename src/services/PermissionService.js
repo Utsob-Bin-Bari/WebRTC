@@ -94,14 +94,44 @@ class PermissionService {
 
   // Check if all required permissions are granted
   async checkAllPermissions() {
+    console.log('🎯 [Permission] checkAllPermissions: ===== STARTING CHECK ALL PERMISSIONS =====');
     try {
-      const [microphoneGranted, cameraGranted] = await Promise.all([
-        this.checkMicrophonePermission(),
-        this.checkCameraPermission(),
-      ]);
-      return microphoneGranted && cameraGranted;
+      if (Platform.OS === 'ios') {
+        console.log('✅ [Permission] checkAllPermissions: iOS detected, returning true (handled by Info.plist)');
+        return true;
+      }
+      
+      console.log('🎯 [Permission] checkAllPermissions: Android detected, checking individual permissions...');
+      
+      let microphonePermission, cameraPermission;
+      
+      try {
+        console.log('🎯 [Permission] checkAllPermissions: Checking microphone permission...');
+        microphonePermission = await this.checkMicrophonePermission();
+        console.log('✅ [Permission] checkAllPermissions: Microphone permission result:', microphonePermission);
+      } catch (micError) {
+        console.error('❌ [Permission] checkAllPermissions: Microphone permission check failed:', micError);
+        return false;
+      }
+      
+      try {
+        console.log('🎯 [Permission] checkAllPermissions: Checking camera permission...');
+        cameraPermission = await this.checkCameraPermission();
+        console.log('✅ [Permission] checkAllPermissions: Camera permission result:', cameraPermission);
+      } catch (camError) {
+        console.error('❌ [Permission] checkAllPermissions: Camera permission check failed:', camError);
+        return false;
+      }
+      
+      const allGranted = microphonePermission && cameraPermission;
+      console.log('🎯 [Permission] checkAllPermissions: Final result - All permissions granted:', allGranted);
+      console.log('🎉 [Permission] checkAllPermissions: ===== CHECK ALL PERMISSIONS COMPLETED =====');
+      
+      return allGranted;
     } catch (error) {
-      console.error('Failed to check all permissions:', error);
+      console.error('💥 [Permission] checkAllPermissions: ===== CRITICAL ERROR IN CHECK ALL PERMISSIONS =====');
+      console.error('💥 [Permission] checkAllPermissions: Error message:', error.message);
+      console.error('💥 [Permission] checkAllPermissions: Error stack:', error.stack);
       return false;
     }
   }
@@ -255,29 +285,61 @@ class PermissionService {
 
   // Handle permission for making calls
   async handleCallPermission() {
+    console.log('🎯 [Permission] handleCallPermission: ===== STARTING HANDLE CALL PERMISSION =====');
     try {
       if (Platform.OS === 'ios') {
-        // iOS permissions are handled through Info.plist and getUserMedia
-        // Just return true and let getUserMedia handle the permission prompt
+        console.log('✅ [Permission] handleCallPermission: iOS detected, returning true (handled by getUserMedia)');
         return true;
       }
       
-      const hasAllPermissions = await this.checkAllPermissions();
+      console.log('🎯 [Permission] handleCallPermission: Android detected, checking permissions...');
+      
+      let hasAllPermissions;
+      try {
+        hasAllPermissions = await this.checkAllPermissions();
+        console.log('✅ [Permission] handleCallPermission: Check all permissions result:', hasAllPermissions);
+      } catch (checkError) {
+        console.error('❌ [Permission] handleCallPermission: Failed to check permissions:', checkError);
+        return false;
+      }
       
       if (hasAllPermissions) {
+        console.log('🎉 [Permission] handleCallPermission: All permissions already granted');
         return true;
       }
 
-      const isPermanentlyDenied = await this.arePermissionsPermanentlyDenied();
+      console.log('🎯 [Permission] handleCallPermission: Not all permissions granted, checking if permanently denied...');
+      let isPermanentlyDenied;
+      try {
+        isPermanentlyDenied = await this.arePermissionsPermanentlyDenied();
+        console.log('✅ [Permission] handleCallPermission: Permanently denied check result:', isPermanentlyDenied);
+      } catch (deniedError) {
+        console.error('❌ [Permission] handleCallPermission: Failed to check permanently denied:', deniedError);
+        isPermanentlyDenied = false;
+      }
       
       if (isPermanentlyDenied) {
+        console.log('❌ [Permission] handleCallPermission: Permissions permanently denied, showing dialog');
         this.showPermissionDeniedDialog();
         return false;
       }
 
-      return await this.requestPermissionsWithDialog();
+      console.log('🎯 [Permission] handleCallPermission: Requesting permissions with dialog...');
+      let requestResult;
+      try {
+        requestResult = await this.requestPermissionsWithDialog();
+        console.log('✅ [Permission] handleCallPermission: Request permissions result:', requestResult);
+      } catch (requestError) {
+        console.error('❌ [Permission] handleCallPermission: Failed to request permissions:', requestError);
+        return false;
+      }
+      
+      console.log('🎉 [Permission] handleCallPermission: ===== HANDLE CALL PERMISSION COMPLETED =====');
+      return requestResult;
     } catch (error) {
-      console.error('Failed to handle call permission:', error);
+      console.error('💥 [Permission] handleCallPermission: ===== CRITICAL ERROR IN HANDLE CALL PERMISSION =====');
+      console.error('💥 [Permission] handleCallPermission: Error message:', error.message);
+      console.error('💥 [Permission] handleCallPermission: Error stack:', error.stack);
       return false;
     }
   }

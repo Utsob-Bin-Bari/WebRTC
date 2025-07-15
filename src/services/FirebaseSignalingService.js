@@ -257,20 +257,49 @@ class FirebaseSignalingService {
 
   // Send answer
   async sendAnswer(callId, answer) {
+    console.log('🎯 [Firebase] sendAnswer: ===== STARTING SEND ANSWER =====');
+    console.log('🎯 [Firebase] sendAnswer: callId:', callId);
+    console.log('🎯 [Firebase] sendAnswer: answer type:', answer?.type);
+    console.log('🎯 [Firebase] sendAnswer: this.userId:', this.userId);
+    console.log('🎯 [Firebase] sendAnswer: this.db available:', !!this.db);
+    
     try {
       // Update call status
-      const callRef = doc(this.db, 'calls', callId);
-      await updateDoc(callRef, {
-        status: 'answered',
-        answeredAt: serverTimestamp(),
-      });
+      console.log('🎯 [Firebase] sendAnswer: Updating call status to answered...');
+      try {
+        const callRef = doc(this.db, 'calls', callId);
+        console.log('🎯 [Firebase] sendAnswer: Call ref created');
+        
+        const updateData = {
+          status: 'answered',
+          answeredAt: serverTimestamp(),
+        };
+        console.log('🎯 [Firebase] sendAnswer: Update data prepared:', updateData);
+        
+        await updateDoc(callRef, updateData);
+        console.log('✅ [Firebase] sendAnswer: Call status updated successfully');
+      } catch (updateError) {
+        console.error('❌ [Firebase] sendAnswer: Failed to update call status:', updateError);
+        throw updateError;
+      }
       
       // Send answer via signaling
-      await this.sendSignalingMessage(callId, 'answer', answer);
+      console.log('🎯 [Firebase] sendAnswer: Sending answer via signaling...');
+      try {
+        await this.sendSignalingMessage(callId, 'answer', answer);
+        console.log('✅ [Firebase] sendAnswer: Answer sent via signaling successfully');
+      } catch (signalingError) {
+        console.error('❌ [Firebase] sendAnswer: Failed to send answer via signaling:', signalingError);
+        throw signalingError;
+      }
       
-      console.log('Answer sent for call:', callId);
+      console.log('🎉 [Firebase] sendAnswer: ===== SEND ANSWER COMPLETED SUCCESSFULLY =====');
+      console.log('✅ [Firebase] sendAnswer: Answer sent for call:', callId);
     } catch (error) {
-      console.error('Failed to send answer:', error);
+      console.error('💥 [Firebase] sendAnswer: ===== CRITICAL ERROR IN SEND ANSWER =====');
+      console.error('💥 [Firebase] sendAnswer: Error message:', error.message);
+      console.error('💥 [Firebase] sendAnswer: Error stack:', error.stack);
+      console.error('💥 [Firebase] sendAnswer: Error code:', error.code);
       throw error;
     }
   }
@@ -327,34 +356,69 @@ class FirebaseSignalingService {
 
   // Send signaling message
   async sendSignalingMessage(callId, type, payload) {
+    console.log('🎯 [Firebase] sendSignalingMessage: ===== STARTING SEND SIGNALING MESSAGE =====');
+    console.log('🎯 [Firebase] sendSignalingMessage: callId:', callId);
+    console.log('🎯 [Firebase] sendSignalingMessage: type:', type);
+    console.log('🎯 [Firebase] sendSignalingMessage: payload type:', typeof payload);
+    console.log('🎯 [Firebase] sendSignalingMessage: this.userId:', this.userId);
+    console.log('🎯 [Firebase] sendSignalingMessage: this.db available:', !!this.db);
+    
     try {
-      // Get the target user ID from the call
-      const callRef = doc(this.db, 'calls', callId);
-      const callDoc = await getDoc(callRef);
-      
-      if (!callDoc.exists()) {
-        throw new Error('Call not found');
+      // First, find the original call to get the caller ID
+      console.log('🎯 [Firebase] sendSignalingMessage: Finding original call to get target user...');
+      let targetUserId;
+      try {
+        const callRef = doc(this.db, 'calls', callId);
+        const callSnap = await getDoc(callRef);
+        
+        if (callSnap.exists()) {
+          const callData = callSnap.data();
+          console.log('✅ [Firebase] sendSignalingMessage: Call data found:', {
+            callerId: callData.callerId,
+            calleeId: callData.calleeId,
+            status: callData.status
+          });
+          
+          // Target is the caller if we're the callee sending answer
+          targetUserId = callData.callerId;
+          console.log('✅ [Firebase] sendSignalingMessage: Target user ID:', targetUserId);
+        } else {
+          console.error('❌ [Firebase] sendSignalingMessage: Call document not found');
+          throw new Error('Call not found');
+        }
+      } catch (callFindError) {
+        console.error('❌ [Firebase] sendSignalingMessage: Failed to find call:', callFindError);
+        throw callFindError;
       }
       
-      const callData = callDoc.data();
-      const targetUserId = callData.callerId === this.userId ? 
-        callData.calleeId : callData.callerId;
-      
-      const signalingData = {
-        callId: callId,
-        type: type,
-        payload: payload,
+      console.log('🎯 [Firebase] sendSignalingMessage: Creating signaling message...');
+      const message = {
+        callId,
+        type,
+        payload,
         fromUserId: this.userId,
-        targetUserId: targetUserId,
+        targetUserId,
         timestamp: serverTimestamp(),
       };
+      console.log('✅ [Firebase] sendSignalingMessage: Message prepared');
       
-      const signalingRef = collection(this.db, 'signaling');
-      await addDoc(signalingRef, signalingData);
+      console.log('🎯 [Firebase] sendSignalingMessage: Adding to signaling collection...');
+      try {
+        const signalingRef = collection(this.db, 'signaling');
+        await addDoc(signalingRef, message);
+        console.log('✅ [Firebase] sendSignalingMessage: Message added to collection successfully');
+      } catch (addDocError) {
+        console.error('❌ [Firebase] sendSignalingMessage: Failed to add message to collection:', addDocError);
+        throw addDocError;
+      }
       
-      console.log('Signaling message sent:', type, 'for call:', callId);
+      console.log('🎉 [Firebase] sendSignalingMessage: ===== SEND SIGNALING MESSAGE COMPLETED SUCCESSFULLY =====');
+      console.log('✅ [Firebase] sendSignalingMessage: Signaling message sent:', type);
     } catch (error) {
-      console.error('Failed to send signaling message:', error);
+      console.error('💥 [Firebase] sendSignalingMessage: ===== CRITICAL ERROR IN SEND SIGNALING MESSAGE =====');
+      console.error('💥 [Firebase] sendSignalingMessage: Error message:', error.message);
+      console.error('💥 [Firebase] sendSignalingMessage: Error stack:', error.stack);
+      console.error('💥 [Firebase] sendSignalingMessage: Error code:', error.code);
       throw error;
     }
   }
