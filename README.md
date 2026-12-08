@@ -1,6 +1,6 @@
 # WebRTC calling prototype (React Native)
 
-Peer-to-peer audio calling in React Native with [react-native-webrtc](https://github.com/react-native-webrtc/react-native-webrtc), using Firebase Firestore for signalling and presence.
+Peer-to-peer calling in React Native with [react-native-webrtc](https://github.com/react-native-webrtc/react-native-webrtc), using Firebase Firestore for signalling and presence. Both audio and video calling were prototyped; this repository holds the stable audio-calling version.
 
 Built to evaluate whether in-house WebRTC calling could replace the 100ms SDK in a production app. After the evaluation the team chose to stay on 100ms.
 
