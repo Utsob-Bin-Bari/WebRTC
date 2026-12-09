@@ -19,7 +19,7 @@ Built to evaluate whether in-house WebRTC calling could replace the 100ms SDK in
 
 ## Stack
 
-React Native 0.80 (CLI), react-native-webrtc, Firebase Firestore (@react-native-firebase), React Navigation, Redux Toolkit.
+React Native 0.80 (CLI), react-native-webrtc, Firebase Firestore (@react-native-firebase).
 
 ## Project structure
 
